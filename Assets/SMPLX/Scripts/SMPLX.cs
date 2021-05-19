@@ -79,14 +79,21 @@ public class SMPLX : MonoBehaviour
             if (y < yMin)
                 yMin = y;
         }
-        Debug.Log("" + yMin);
+
         Vector3 localPosition = gameObject.transform.localPosition;
-//        if (Mathf.Abs(yMin) < 0.000001)
-//            yMin = 0.0f;
+        if (Mathf.Abs(yMin) < 0.000001)
+            yMin = 0.0f;
 
         localPosition.y = -yMin;
         gameObject.transform.localPosition = localPosition;
 
+    }
+
+    public void GetModelInfo(out int shapes, out int expressions, out int poseCorrectives)
+    {
+        shapes = _numShapes;
+        expressions = _numExpressions;
+        poseCorrectives = _numPoseCorrectives;
     }
 
     // Update is called once per frame
@@ -107,11 +114,16 @@ public class SMPLX_Editor : Editor {
     private bool _showShape = true;
     private bool _showExpression = true;
     private bool _autoSnapToGroundPlane = true;
+    private string _modelInfoText;
 
     void Awake() 
     {
         _target = (SMPLX)target;
         _target.Awake(); // initialize member values in Editor mode
+
+        int shapes, expressions, poseCorrectives;
+        _target.GetModelInfo(out shapes, out expressions, out poseCorrectives);
+        _modelInfoText = string.Format("Model: {0} shapes, {1} expressions, {2} pose correctives", shapes, expressions, poseCorrectives);
     }
 
     public override void OnInspectorGUI()
@@ -120,6 +132,9 @@ public class SMPLX_Editor : Editor {
 
         using (new EditorGUILayout.VerticalScope("Box")) 
         {
+            // Info
+            EditorGUILayout.HelpBox(_modelInfoText, MessageType.None);
+
             // Shape
             using (new EditorGUILayout.VerticalScope("Box")) 
             {
