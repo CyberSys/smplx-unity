@@ -587,7 +587,7 @@ PrefabInstance:
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_Materials.Array.data[0]
       value: 
-      objectReference: {fileID: 2100000, guid: f2c1353b04f7ff44c99c6920b8dfd220, type: 2}
+      objectReference: {fileID: 2100000, guid: 1eca3fd86d72b3343b615dd645a1d915, type: 2}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.size
       value: 506

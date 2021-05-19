@@ -1,0 +1,10 @@
++ SMPL-X sample textures
+    + smplx_texture_f_alb.png
+    + smplx_texture_f_nrm.png
+    + smplx_texture_m_alb.png
+    + smplx_texture_m_nrm.png
+
++ Copyright Meshcapade GmbH (https://meshcapade.com/)
+
++ Licensed under Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)
+    + https://creativecommons.org/licenses/by-nc/4.0/

@@ -355,88 +355,92 @@ PrefabInstance:
       value: smplx-female
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 274f02ac9cb5170429cc894ea9c61e18, type: 2}
+    - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.size
       value: 506
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[0]
-      value: -67.66908
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[1]
-      value: -25.516869
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[2]
-      value: -7.1807623
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[3]
-      value: 164.0792
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[4]
-      value: -30.27723
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[5]
-      value: 35.5139
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[6]
-      value: 150.92859
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[7]
-      value: -72.54579
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[8]
-      value: 197.79749
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[9]
-      value: 43.000435
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[10]
-      value: 50.534527
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[11]
-      value: -152.96191
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[12]
-      value: -181.32867
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[13]
-      value: 163.6394
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[14]
-      value: -121.47651
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[15]
-      value: -183.93326
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[16]
-      value: -136.24115
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[17]
-      value: 132.9658
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[18]
-      value: -104.34375
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 999221869988454612, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
       propertyPath: m_BlendShapeWeights.Array.data[19]
-      value: 36.202694
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
@@ -459,24 +463,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   initialized: 0
   betas:
-  - -0.6766908
-  - -0.25516868
-  - -0.07180762
-  - 1.6407919
-  - -0.30277228
-  - 0.35513902
-  - 1.5092859
-  - -0.7254579
-  - 1.9779749
-  - 0.43000436
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
   expressions:
-  - 0.5053453
-  - -1.5296192
-  - -1.8132868
-  - 1.636394
-  - -1.2147651
-  - -1.8393326
-  - -1.3624115
-  - 1.329658
-  - -1.0434375
-  - 0.36202693
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
