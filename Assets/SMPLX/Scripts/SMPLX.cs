@@ -20,6 +20,8 @@ public class SMPLX : MonoBehaviour
     private int _numExpressions;
     private int _numPoseCorrectives;
 
+    private Mesh _bakedMesh = null;
+
     public void Awake()
     {
         if (_smr != null)
@@ -62,6 +64,31 @@ public class SMPLX : MonoBehaviour
             _smr.SetBlendShapeWeight(i + NUM_BETAS, expressions[i] * 100); // blend shape weights are specified in percentage
     }
 
+    public void SnapToGroundPlane()
+    {
+        if (_bakedMesh == null)
+            _bakedMesh = new Mesh();
+
+        _smr.BakeMesh(_bakedMesh);
+        Vector3[] vertices =_bakedMesh.vertices;
+        float yMin = vertices[0].y;
+        for (int i=1; i<vertices.Length; i++)
+        {
+            float y = vertices[i].y;
+
+            if (y < yMin)
+                yMin = y;
+        }
+        Debug.Log("" + yMin);
+        Vector3 localPosition = gameObject.transform.localPosition;
+//        if (Mathf.Abs(yMin) < 0.000001)
+//            yMin = 0.0f;
+
+        localPosition.y = -yMin;
+        gameObject.transform.localPosition = localPosition;
+
+    }
+
     // Update is called once per frame
     void Update()
     {
@@ -79,6 +106,7 @@ public class SMPLX_Editor : Editor {
     private SMPLX _target;
     private bool _showShape = true;
     private bool _showExpression = true;
+    private bool _autoSnapToGroundPlane = true;
 
     void Awake() 
     {
@@ -100,6 +128,8 @@ public class SMPLX_Editor : Editor {
             }
             if (_showShape)
             {
+                _autoSnapToGroundPlane = EditorGUILayout.Toggle("Snap Feet To Local Ground Plane", _autoSnapToGroundPlane);
+
                 using (new EditorGUILayout.VerticalScope("Box")) 
                 {
                     for (int i=0; i<SMPLX.NUM_BETAS; i++)
@@ -117,6 +147,8 @@ public class SMPLX_Editor : Editor {
                     if (GUILayout.Button("Set"))
                     {
                         _target.SetBetaShapes();
+                        if (_autoSnapToGroundPlane)
+                            _target.SnapToGroundPlane();
                     }
                     if (GUILayout.Button("Random"))
                     {
@@ -125,6 +157,8 @@ public class SMPLX_Editor : Editor {
                             _target.betas[i] = Random.Range(-2.0f, 2.0f);
                         }
                         _target.SetBetaShapes();
+                        if (_autoSnapToGroundPlane)
+                            _target.SnapToGroundPlane();
                     }
                     if (GUILayout.Button("Reset"))
                     {
@@ -133,6 +167,8 @@ public class SMPLX_Editor : Editor {
                             _target.betas[i] = 0.0f;
                         }
                         _target.SetBetaShapes();
+                        if (_autoSnapToGroundPlane)
+                            _target.SnapToGroundPlane();
                     }
                     EditorGUILayout.EndHorizontal();
                 }
