@@ -11,6 +11,8 @@ public class SMPLX : MonoBehaviour
     public const int NUM_BETAS = 10;
     public const int NUM_EXPRESSIONS = 10;
 
+    public enum HandPose {Flat, Relaxed};
+
     public bool initialized = false;
     public float[] betas = new float[NUM_BETAS];
     public float[] expressions = new float[NUM_EXPRESSIONS];
@@ -22,8 +24,27 @@ public class SMPLX : MonoBehaviour
 
     private Mesh _bakedMesh = null;
 
+    string[] _handLeftJointNames = new string[] { "left_index1","left_index2","left_index3","left_middle1","left_middle2","left_middle3","left_pinky1","left_pinky2","left_pinky3","left_ring1","left_ring2","left_ring3","left_thumb1","left_thumb2","left_thumb3" } ;
+    string[] _handRightJointNames = new string[] { "right_index1","right_index2","right_index3","right_middle1","right_middle2","right_middle3","right_pinky1","right_pinky2","right_pinky3","right_ring1","right_ring2","right_ring3","right_thumb1","right_thumb2","right_thumb3" } ;
+    float[] _handFlatLeft = new float[] { 0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f };
+    float[] _handFlatRight = new float[] { 0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f };
+    float[] _handRelaxedLeft = new float[] { 0.11167871206998825f,0.042892176657915115f,-0.41644182801246643f,0.10881132632493973f,-0.06598567962646484f,-0.7562199831008911f,-0.09639296680688858f,-0.09091565757989883f,-0.18845929205417633f,-0.1180950403213501f,0.050943851470947266f,-0.529584527015686f,-0.14369840919971466f,0.055241700261831284f,-0.7048571109771729f,-0.01918291673064232f,-0.09233684837818146f,-0.33791351318359375f,-0.4570329785346985f,-0.1962839514017105f,-0.6254575252532959f,-0.21465237438678741f,-0.06599828600883484f,-0.5068942308425903f,-0.3697243630886078f,-0.060344625264406204f,-0.07949022948741913f,-0.1418696939945221f,-0.08585263043642044f,-0.6355282664299011f,-0.3033415973186493f,-0.05788097530603409f,-0.6313892006874084f,-0.17612089216709137f,-0.13209307193756104f,-0.37335458397865295f,0.8509643077850342f,0.27692273259162903f,-0.09154807031154633f,-0.4998394250869751f,0.02655647136271f,0.05288087576627731f,0.5355591773986816f,0.04596104100346565f,-0.2773580253124237f };
+    float[] _handRelaxedRight = new float[] { 0.11167871206998825f,-0.042892176657915115f,0.41644182801246643f,0.10881132632493973f,0.06598567962646484f,0.7562199831008911f,-0.09639296680688858f,0.09091565757989883f,0.18845929205417633f,-0.1180950403213501f,-0.050943851470947266f,0.529584527015686f,-0.14369840919971466f,-0.055241700261831284f,0.7048571109771729f,-0.01918291673064232f,0.09233684837818146f,0.33791351318359375f,-0.4570329785346985f,0.1962839514017105f,0.6254575252532959f,-0.21465237438678741f,0.06599828600883484f,0.5068942308425903f,-0.3697243630886078f,0.060344625264406204f,0.07949022948741913f,-0.1418696939945221f,0.08585263043642044f,0.6355282664299011f,-0.3033415973186493f,0.05788097530603409f,0.6313892006874084f,-0.17612089216709137f,0.13209307193756104f,0.37335458397865295f,0.8509643077850342f,-0.27692273259162903f,0.09154807031154633f,-0.4998394250869751f,-0.02655647136271f,-0.05288087576627731f,0.5355591773986816f,-0.04596104100346565f,0.2773580253124237f };
+
+    Dictionary<string, Transform> _transformFromName;
+
     public void Awake()
     {
+        if (_transformFromName == null)
+        {
+            _transformFromName = new Dictionary<string, Transform>();
+            Transform[] transforms = gameObject.transform.GetComponentsInChildren<Transform>(true);
+            foreach (Transform t in transforms)
+            {
+                _transformFromName.Add(t.name, t);
+            }
+        }
+
         if (_smr != null)
             return;
 
@@ -96,6 +117,59 @@ public class SMPLX : MonoBehaviour
         poseCorrectives = _numPoseCorrectives;
     }
 
+    public Quaternion QuatFromRodrigues(float rodX, float rodY, float rodZ)
+    {
+        // Local joint coordinate systems
+        //   SMPL-X: X-Right, Y-Up, Z-Back, Right-handed
+        //   Unity:  X-Left,  Y-Up, Z-Back, Left-handed
+        Vector3 axis = new Vector3(-rodX, rodY, rodZ);
+        float angle_deg = - axis.magnitude * Mathf.Rad2Deg;
+        Vector3.Normalize(axis);
+
+        Quaternion quat = Quaternion.AngleAxis(angle_deg, axis);
+        
+        return quat;
+    }
+
+    public void SetHandPose(HandPose pose)
+    {
+        float[] left = null;
+        float[] right = null;
+
+        if (pose == HandPose.Flat)
+        {
+            left = _handFlatLeft;
+            right = _handFlatRight;
+        }
+        else if (pose == HandPose.Relaxed)
+        {
+            left = _handRelaxedLeft;
+            right = _handRelaxedRight;
+        }
+
+        if ((left != null) && (right != null))
+        {
+            for (int i=0; i<15; i++)
+            {
+                string name = _handLeftJointNames[i];
+                Transform joint = _transformFromName[name];
+                float rodX = left[i*3 + 0];
+                float rodY = left[i*3 + 1];
+                float rodZ = left[i*3 + 2];
+                Quaternion quat = QuatFromRodrigues(rodX, rodY, rodZ);
+                joint.localRotation = quat;
+
+                name = _handRightJointNames[i];
+                joint = _transformFromName[name];
+                rodX = right[i*3 + 0];
+                rodY = right[i*3 + 1];
+                rodZ = right[i*3 + 2];
+                quat = QuatFromRodrigues(rodX, rodY, rodZ);
+                joint.localRotation = quat;
+            }
+        }
+    }
+
     // Update is called once per frame
     void Update()
     {
@@ -113,6 +187,7 @@ public class SMPLX_Editor : Editor {
     private SMPLX _target;
     private bool _showShape = true;
     private bool _showExpression = true;
+    private bool _showPose = true;
     private bool _autoSnapToGroundPlane = true;
     private string _modelInfoText;
 
@@ -123,7 +198,7 @@ public class SMPLX_Editor : Editor {
 
         int shapes, expressions, poseCorrectives;
         _target.GetModelInfo(out shapes, out expressions, out poseCorrectives);
-        _modelInfoText = string.Format("Model: {0} shapes, {1} expressions, {2} pose correctives", shapes, expressions, poseCorrectives);
+        _modelInfoText = string.Format("Model: {0} beta shapes, {1} expressions, {2} pose correctives", shapes, expressions, poseCorrectives);
     }
 
     public override void OnInspectorGUI()
@@ -234,6 +309,32 @@ public class SMPLX_Editor : Editor {
                     EditorGUILayout.EndHorizontal();
                 }
             }
+
+
+            // Pose
+            using (new EditorGUILayout.VerticalScope("Box")) 
+            {
+                if (GUILayout.Button("Pose"))
+                    _showPose = ! _showPose;
+            }
+
+            if (_showPose)
+            {
+                using (new EditorGUILayout.VerticalScope("Box")) 
+                {
+                    EditorGUILayout.BeginHorizontal();
+                    if (GUILayout.Button("Hand Flat"))
+                    {
+                        _target.SetHandPose(SMPLX.HandPose.Flat);
+                    }
+                    if (GUILayout.Button("Hand Relaxed"))
+                    {
+                        _target.SetHandPose(SMPLX.HandPose.Relaxed);
+                    }
+                    EditorGUILayout.EndHorizontal();
+                }
+            }
+
         }
     }
 }
