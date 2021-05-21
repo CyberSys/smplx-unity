@@ -14,9 +14,10 @@ public class SMPLX : MonoBehaviour
     public enum HandPose {Flat, Relaxed};
     public enum BodyPose {T, A};
 
-    public bool initialized = false;
     public float[] betas = new float[NUM_BETAS];
     public float[] expressions = new float[NUM_EXPRESSIONS];
+
+    public bool usePoseCorrectives = true;
 
     private SkinnedMeshRenderer _smr = null;
     private int _numShapes;
@@ -104,7 +105,7 @@ public class SMPLX : MonoBehaviour
         }
 
         Vector3 localPosition = gameObject.transform.localPosition;
-        if (Mathf.Abs(yMin) < 0.000001)
+        if (Mathf.Abs(yMin) < 0.00001)
             yMin = 0.0f;
 
         localPosition.y = -yMin;
@@ -119,6 +120,7 @@ public class SMPLX : MonoBehaviour
         poseCorrectives = _numPoseCorrectives;
     }
 
+    // Return Unity Quaternion for given SMPL-X rodrigues notation
     public static Quaternion QuatFromRodrigues(float rodX, float rodY, float rodZ)
     {
         // Local joint coordinate systems
@@ -199,13 +201,71 @@ public class SMPLX : MonoBehaviour
             SetLocalJointRotation("right_collar", Quaternion.Euler(0.0f, 0.0f, -10.0f));
             SetLocalJointRotation("right_shoulder", Quaternion.Euler(0.0f, 0.0f, -35.0f));
         }
+        UpdatePoseCorrectives();
     }
 
+    public void EnablePoseCorrectives(bool enabled)
+    {
+        usePoseCorrectives = enabled;
+        if (usePoseCorrectives)
+        {
+            UpdatePoseCorrectives();
+        }
+        else
+        {
+            int blendShapeCount = _smr.sharedMesh.blendShapeCount;
+            for (int i=0; i<blendShapeCount; i++)
+            {
+                string name = _smr.sharedMesh.GetBlendShapeName(i);
+                if (name.StartsWith("Pose"))
+                    _smr.SetBlendShapeWeight(i, 0.0f);
+            }
+        }
+    }
+
+    public void UpdatePoseCorrectives()
+    {
+        if (!usePoseCorrectives)
+            return;
+
+        // Body joint #0 has no pose correctives
+        for (int i=1; i<_bodyJointNames.Length; i++)
+        {
+            string name = _bodyJointNames[i];
+            Quaternion quat = _transformFromName[name].localRotation;
+
+            // Local joint coordinate systems
+            //   Unity:  X-Left,  Y-Up, Z-Back, Left-handed
+            //   SMPL-X: X-Right, Y-Up, Z-Back, Right-handed
+            Quaternion quatSMPLX = new Quaternion(-quat.x, quat.y, quat.z, -quat.w);
+            Matrix4x4 m = Matrix4x4.Rotate(quatSMPLX);
+            // Subtract identity matrix to get proper pose shape weights
+            m[0,0] = m[0,0] - 1.0f;
+            m[1,1] = m[1,1] - 1.0f;
+            m[2,2] = m[2,2] - 1.0f;
+            
+            // Get corrective pose start index
+            int poseStartIndex = NUM_BETAS + NUM_EXPRESSIONS + (i-1)*9;
+
+            _smr.SetBlendShapeWeight(poseStartIndex + 0, 100.0f * m[0,0]);
+            _smr.SetBlendShapeWeight(poseStartIndex + 1, 100.0f * m[0,1]);
+            _smr.SetBlendShapeWeight(poseStartIndex + 2, 100.0f * m[0,2]);
+
+            _smr.SetBlendShapeWeight(poseStartIndex + 3, 100.0f * m[1,0]);
+            _smr.SetBlendShapeWeight(poseStartIndex + 4, 100.0f * m[1,1]);
+            _smr.SetBlendShapeWeight(poseStartIndex + 5, 100.0f * m[1,2]);
+
+            _smr.SetBlendShapeWeight(poseStartIndex + 6, 100.0f * m[2,0]);
+            _smr.SetBlendShapeWeight(poseStartIndex + 7, 100.0f * m[2,1]);
+            _smr.SetBlendShapeWeight(poseStartIndex + 8, 100.0f * m[2,2]);
+        }
+    }
 
     // Update is called once per frame
     void Update()
     {
-        // TODO auto-update corrective poseshapes if desired
+        if (!usePoseCorrectives)
+            UpdatePoseCorrectives();
     }
 }
 
@@ -255,8 +315,19 @@ public class SMPLX_Editor : Editor {
                 }
                 if (_showShape)
                 {
-                    
+                    float labelWidth = EditorGUIUtility.labelWidth;
+                    EditorGUIUtility.labelWidth = 200;
+                    bool usePoseCorrectivesNew = EditorGUILayout.Toggle("Use Pose Correctives", _target.usePoseCorrectives);
                     _autoSnapToGroundPlane = EditorGUILayout.Toggle("Snap Feet To Local Ground Plane", _autoSnapToGroundPlane);
+                    EditorGUIUtility.labelWidth = labelWidth;
+
+                    if (usePoseCorrectivesNew != _target.usePoseCorrectives)
+                    {
+                        if (usePoseCorrectivesNew)
+                            _target.EnablePoseCorrectives(true);
+                        else
+                            _target.EnablePoseCorrectives(false);
+                    }
 
                     using (new EditorGUILayout.VerticalScope("Box")) 
                     {
