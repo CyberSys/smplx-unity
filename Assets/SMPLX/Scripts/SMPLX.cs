@@ -509,7 +509,7 @@ public class SMPLX_Editor : Editor {
                     }
                     EditorGUIUtility.labelWidth = labelWidth;
                 }
-            }q
+            }
         }
     }
 
