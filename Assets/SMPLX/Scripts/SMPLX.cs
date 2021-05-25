@@ -18,6 +18,7 @@ public class SMPLX : MonoBehaviour
     public float[] expressions = new float[NUM_EXPRESSIONS];
 
     public bool usePoseCorrectives = true;
+    public bool showJointPositions = false;
 
     private SkinnedMeshRenderer _smr = null;
     private int _numShapes;
@@ -25,6 +26,7 @@ public class SMPLX : MonoBehaviour
     private int _numPoseCorrectives;
 
     private Mesh _bakedMesh = null;
+    private Vector3[] _jointPositions = null;
 
     string[] _bodyJointNames = new string[] { "pelvis","left_hip","right_hip","spine1","left_knee","right_knee","spine2","left_ankle","right_ankle","spine3", "left_foot","right_foot","neck","left_collar","right_collar","head","left_shoulder","right_shoulder","left_elbow", "right_elbow","left_wrist","right_wrist","jaw","left_eye_smplhf","right_eye_smplhf","left_index1","left_index2","left_index3","left_middle1","left_middle2","left_middle3","left_pinky1","left_pinky2","left_pinky3","left_ring1","left_ring2","left_ring3","left_thumb1","left_thumb2","left_thumb3","right_index1","right_index2","right_index3","right_middle1","right_middle2","right_middle3","right_pinky1","right_pinky2","right_pinky3","right_ring1","right_ring2","right_ring3","right_thumb1","right_thumb2","right_thumb3" };
     string[] _handLeftJointNames = new string[] { "left_index1","left_index2","left_index3","left_middle1","left_middle2","left_middle3","left_pinky1","left_pinky2","left_pinky3","left_ring1","left_ring2","left_ring3","left_thumb1","left_thumb2","left_thumb3" } ;
@@ -45,6 +47,17 @@ public class SMPLX : MonoBehaviour
             foreach (Transform t in transforms)
             {
                 _transformFromName.Add(t.name, t);
+            }
+        }
+
+        if (_jointPositions == null)
+        {
+            int numJoints = _bodyJointNames.Length;
+            _jointPositions = new Vector3[numJoints];
+            for (int i=0; i< numJoints; i++)
+            {
+                Transform joint = _transformFromName[_bodyJointNames[i]];
+                _jointPositions[i] = joint.position;
             }
         }
 
@@ -74,6 +87,11 @@ public class SMPLX : MonoBehaviour
             Debug.LogError("ERROR: Invalid amount of shape components: " + _numShapes + "<" + NUM_BETAS);
         if (_numExpressions < NUM_EXPRESSIONS)
             Debug.LogError("ERROR: Invalid amount of expression components: " + _numExpressions + "<" + NUM_EXPRESSIONS);
+    }
+
+    public Vector3[] GetJointPositions()
+    {
+        return _jointPositions;
     }
 
     public void SetBetaShapes()
@@ -468,6 +486,44 @@ public class SMPLX_Editor : Editor {
                     }
                 }
             }          
+
+            using (new EditorGUILayout.VerticalScope("Box"))
+            {
+                // Drawing
+                using (new EditorGUILayout.VerticalScope("Box")) 
+                {
+                    GUI.backgroundColor = Color.yellow;
+                    GUILayout.Button("Drawing");
+                    GUI.backgroundColor = defaultColor;
+                }
+
+                using (new EditorGUILayout.VerticalScope("Box"))
+                {
+                    float labelWidth = EditorGUIUtility.labelWidth;
+                    EditorGUIUtility.labelWidth = 200;
+                    bool showJointPositions = EditorGUILayout.Toggle("Show Joint Positions", _target.showJointPositions);
+                    if (showJointPositions != _target.showJointPositions)
+                    {
+                        _target.showJointPositions = showJointPositions;
+                        SceneView.RepaintAll();
+                    }
+                    EditorGUIUtility.labelWidth = labelWidth;
+                }
+            }q
+        }
+    }
+
+    public void OnSceneGUI()
+    {
+        if (! _target.showJointPositions)
+            return;
+
+        Handles.color = Color.yellow;
+
+        Vector3[] jointPositions = _target.GetJointPositions();
+        foreach (Vector3 pos in jointPositions)
+        {
+            Handles.SphereHandleCap(0, pos, Quaternion.identity, 0.025f, EventType.Repaint);
         }
     }
 }
