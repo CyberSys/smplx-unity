@@ -5,14 +5,20 @@ using UnityEngine;
 using UnityEditor;
 #endif
 
+// Joint recalculation
+using LightweightMatrixCSharp;
 
 public class SMPLX : MonoBehaviour
 {
     public const int NUM_BETAS = 10;
     public const int NUM_EXPRESSIONS = 10;
+    public const int NUM_JOINTS = 55;
 
+    public enum ModelType {Unknown, Female, Neutral, Male};
     public enum HandPose {Flat, Relaxed};
     public enum BodyPose {T, A};
+
+    public ModelType modelType = ModelType.Unknown;
 
     public float[] betas = new float[NUM_BETAS];
     public float[] expressions = new float[NUM_EXPRESSIONS];
@@ -27,6 +33,7 @@ public class SMPLX : MonoBehaviour
 
     private Mesh _bakedMesh = null;
     private Vector3[] _jointPositions = null;
+    private Quaternion[] _jointRotations = null;
 
     string[] _bodyJointNames = new string[] { "pelvis","left_hip","right_hip","spine1","left_knee","right_knee","spine2","left_ankle","right_ankle","spine3", "left_foot","right_foot","neck","left_collar","right_collar","head","left_shoulder","right_shoulder","left_elbow", "right_elbow","left_wrist","right_wrist","jaw","left_eye_smplhf","right_eye_smplhf","left_index1","left_index2","left_index3","left_middle1","left_middle2","left_middle3","left_pinky1","left_pinky2","left_pinky3","left_ring1","left_ring2","left_ring3","left_thumb1","left_thumb2","left_thumb3","right_index1","right_index2","right_index3","right_middle1","right_middle2","right_middle3","right_pinky1","right_pinky2","right_pinky3","right_ring1","right_ring2","right_ring3","right_thumb1","right_thumb2","right_thumb3" };
     string[] _handLeftJointNames = new string[] { "left_index1","left_index2","left_index3","left_middle1","left_middle2","left_middle3","left_pinky1","left_pinky2","left_pinky3","left_ring1","left_ring2","left_ring3","left_thumb1","left_thumb2","left_thumb3" } ;
@@ -37,6 +44,9 @@ public class SMPLX : MonoBehaviour
     float[] _handRelaxedRight = new float[] { 0.11167871206998825f,-0.042892176657915115f,0.41644182801246643f,0.10881132632493973f,0.06598567962646484f,0.7562199831008911f,-0.09639296680688858f,0.09091565757989883f,0.18845929205417633f,-0.1180950403213501f,-0.050943851470947266f,0.529584527015686f,-0.14369840919971466f,-0.055241700261831284f,0.7048571109771729f,-0.01918291673064232f,0.09233684837818146f,0.33791351318359375f,-0.4570329785346985f,0.1962839514017105f,0.6254575252532959f,-0.21465237438678741f,0.06599828600883484f,0.5068942308425903f,-0.3697243630886078f,0.060344625264406204f,0.07949022948741913f,-0.1418696939945221f,0.08585263043642044f,0.6355282664299011f,-0.3033415973186493f,0.05788097530603409f,0.6313892006874084f,-0.17612089216709137f,0.13209307193756104f,0.37335458397865295f,0.8509643077850342f,-0.27692273259162903f,0.09154807031154633f,-0.4998394250869751f,-0.02655647136271f,-0.05288087576627731f,0.5355591773986816f,-0.04596104100346565f,0.2773580253124237f };
 
     Dictionary<string, Transform> _transformFromName;
+
+    // Joint recalculation
+    public static Dictionary<string, Matrix[]> JointMatrices = null;
 
     public void Awake()
     {
@@ -52,19 +62,29 @@ public class SMPLX : MonoBehaviour
 
         if (_jointPositions == null)
         {
-            int numJoints = _bodyJointNames.Length;
-            _jointPositions = new Vector3[numJoints];
-            for (int i=0; i< numJoints; i++)
+            _jointPositions = new Vector3[NUM_JOINTS];
+            for (int i=0; i< NUM_JOINTS; i++)
             {
                 Transform joint = _transformFromName[_bodyJointNames[i]];
                 _jointPositions[i] = joint.position;
             }
         }
 
+        if (_jointRotations == null)
+        {
+            _jointRotations = new Quaternion[NUM_JOINTS];
+        }
+
+        if (SMPLX.JointMatrices == null)
+            InitJointRegressor();
+
         if (_smr != null)
             return;
 
         _smr = GetComponentInChildren<SkinnedMeshRenderer>();
+
+        // Clone default shared mesh so that we can modify later the shared mesh bind pose without affecting other shared instances
+        _smr.sharedMesh = (Mesh) Instantiate( _smr.sharedMesh );
 
         // Get skinned mesh blend shape values
         _numShapes = 0;
@@ -84,9 +104,65 @@ public class SMPLX : MonoBehaviour
         }
 
         if (_numShapes < NUM_BETAS)
-            Debug.LogError("ERROR: Invalid amount of shape components: " + _numShapes + "<" + NUM_BETAS);
+            Debug.LogError("[SMPL-X] ERROR: Invalid amount of shape components: " + _numShapes + "<" + NUM_BETAS);
         if (_numExpressions < NUM_EXPRESSIONS)
-            Debug.LogError("ERROR: Invalid amount of expression components: " + _numExpressions + "<" + NUM_EXPRESSIONS);
+            Debug.LogError("[SMPL-X] ERROR: Invalid amount of expression components: " + _numExpressions + "<" + NUM_EXPRESSIONS);
+    }
+
+    private bool InitJointRegressor()
+    {
+        SMPLX.JointMatrices = new Dictionary<string, Matrix[]>();
+
+        // Setup gender specific joint regressors
+        string[] genders = new string[] {"female", "neutral", "male"};
+        foreach (string gender in genders)
+        {
+            Debug.Log("[SMPL-X] Setup betas-to-joints regressor: " + gender);
+            string name_betas = "betasToJoints_" + gender;
+            string name_template = "templateJ_" + gender;
+
+            Matrix[] betasToJoints = new Matrix[3];
+            Matrix[] templateJ = new Matrix[3];
+            for (int i=0; i<=2; i++)
+            {
+                betasToJoints[i] = new Matrix(NUM_JOINTS, NUM_BETAS);
+                templateJ[i] = new Matrix(NUM_JOINTS, 1);
+            }
+
+            // Setup matrix values from JSON resource files
+            string name = "smplx_betas_to_joints_" + gender;
+            TextAsset ta = Resources.Load<TextAsset>(name);
+            if (ta == null)
+            {
+                Debug.LogError("[SMPL-X] Cannot find betas-to-joint regressor: SMPLX/Resources/" + name);
+                return false;
+            }
+            SimpleJSON.JSONNode node = SimpleJSON.JSON.Parse(ta.text);
+
+            for (int i=0; i < NUM_JOINTS; i++)
+            {
+                // Init beta regressor matrix
+                for (int j=0; j< NUM_BETAS; j++)
+                {
+                    (betasToJoints[0])[i, j] = node["betasJ_regr"][i][0][j].AsDouble;
+                    (betasToJoints[1])[i, j] = node["betasJ_regr"][i][1][j].AsDouble;
+                    (betasToJoints[2])[i, j] = node["betasJ_regr"][i][2][j].AsDouble;
+                }
+
+                // Init joint template matrix
+                double x = node["template_J"][i][0].AsDouble;
+                double y = node["template_J"][i][1].AsDouble;
+                double z = node["template_J"][i][2].AsDouble;
+
+                (templateJ[0])[i, 0] = x;
+                (templateJ[1])[i, 0] = y;
+                (templateJ[2])[i, 0] = z;
+            }
+
+            SMPLX.JointMatrices.Add(name_betas, betasToJoints);
+            SMPLX.JointMatrices.Add(name_template, templateJ);
+        }
+        return true;
     }
 
     public Vector3[] GetJointPositions()
@@ -98,6 +174,8 @@ public class SMPLX : MonoBehaviour
     {
         for (int i=0; i<NUM_BETAS; i++)
             _smr.SetBlendShapeWeight(i, betas[i] * 100); // blend shape weights are specified in percentage
+
+        UpdateJointPositions();
     }
 
     public void SetExpressions()
@@ -279,6 +357,83 @@ public class SMPLX : MonoBehaviour
         }
     }
 
+    public bool UpdateJointPositions()
+    {
+        // Save pose and repose to T-Pose
+        for (int i=0; i<NUM_JOINTS; i++)
+        {
+            Transform joint = _transformFromName[_bodyJointNames[i]];
+            _jointRotations[i] = joint.localRotation;
+            joint.localRotation = Quaternion.identity;
+        }
+
+        // Create beta value matrix
+        Matrix betaMatrix = new Matrix(NUM_BETAS, 1);
+        for (int row = 0; row < NUM_BETAS; row++)
+        {
+            betaMatrix[row, 0] = betas[row];
+        }
+
+        // Apply joint regressor to beta matrix to calculate new joint positions
+        string gender = "";
+        if (modelType == SMPLX.ModelType.Female)
+            gender = "female";
+        else if (modelType == SMPLX.ModelType.Neutral)
+            gender = "neutral";
+        else if (modelType == SMPLX.ModelType.Male)
+            gender = "male";
+        else
+        {
+            Debug.LogError("[SMPL-X] ERROR: Joint regressor needs model type information (Female/Neutral/Male)");
+            return false;
+        }
+
+        Matrix[] betasToJoints = SMPLX.JointMatrices["betasToJoints_" + gender];
+        Matrix[] templateJ = SMPLX.JointMatrices["templateJ_" + gender];;
+
+        Matrix newJointsX = betasToJoints[0] * betaMatrix + templateJ[0];
+        Matrix newJointsY = betasToJoints[1] * betaMatrix + templateJ[1];
+        Matrix newJointsZ = betasToJoints[2] * betaMatrix + templateJ[2];
+
+        // Update joint position cache
+        for (int index = 0; index < NUM_JOINTS; index++)
+        {
+            Transform joint = _transformFromName[_bodyJointNames[index]];
+
+            // Convert regressor coordinate system (OpenGL) to Unity coordinate system by negating X value
+            Vector3 position = new Vector3(-(float)newJointsX[index, 0], (float)newJointsY[index, 0], (float)newJointsZ[index, 0]);
+
+            // Regressor joint positions from joint calculation are centered at origin in world space
+            // Transform to game object space for correct world space position
+            joint.position = gameObject.transform.TransformPoint(position);
+        }
+
+        // Set new bind pose
+        Matrix4x4[] bindPoses = _smr.sharedMesh.bindposes;
+        Transform[] bones = _smr.bones;
+		for (int i=0; i<bones.Length; i++)
+		{
+	        // The bind pose is bone's inverse transformation matrix.
+	        // Make this matrix relative to the avatar root so that we can move the root game object around freely.
+            bindPoses[i] = bones[i].worldToLocalMatrix * gameObject.transform.localToWorldMatrix;
+		}
+        _smr.sharedMesh.bindposes = bindPoses;
+
+        // Restore pose
+        for (int i=0; i<NUM_JOINTS; i++)
+        {
+            Transform joint = _transformFromName[_bodyJointNames[i]];
+            joint.localRotation = _jointRotations[i];
+
+            // Update joint position cache
+            _jointPositions[i] = joint.position;
+
+        }
+
+
+        return true;
+    }
+
     // Update is called once per frame
     void Update()
     {
@@ -295,10 +450,11 @@ public class SMPLX : MonoBehaviour
 public class SMPLX_Editor : Editor {
 
     private SMPLX _target;
+    private SerializedProperty _modelTypeProperty;
     private bool _showShape = true;
     private bool _showExpression = true;
     private bool _showPose = true;
-    private bool _autoSnapToGroundPlane = true;
+    private bool _autoSnapToGroundPlane = false;
     private string _modelInfoText;
 
     void Awake() 
@@ -311,6 +467,12 @@ public class SMPLX_Editor : Editor {
         _modelInfoText = string.Format("Model: {0} beta shapes, {1} expressions, {2} pose correctives", shapes, expressions, poseCorrectives);
     }
 
+    void OnEnable()
+    {
+        // Fetch the objects from the GameObject script to display in the inspector
+        _modelTypeProperty = serializedObject.FindProperty("modelType");
+    }
+
     public override void OnInspectorGUI()
     {
         Undo.RecordObject(_target, _target.name); // allow GUI undo in custom editor
@@ -320,6 +482,8 @@ public class SMPLX_Editor : Editor {
         {
             // Info
             EditorGUILayout.HelpBox(_modelInfoText, MessageType.None);
+
+            EditorGUILayout.PropertyField(_modelTypeProperty);
 
             using (new EditorGUILayout.VerticalScope("Box")) 
             {
@@ -353,7 +517,7 @@ public class SMPLX_Editor : Editor {
                         {
                             EditorGUILayout.BeginHorizontal();
                             EditorGUILayout.LabelField("Beta " + i, GUILayout.Width(50));
-                            _target.betas[i] = EditorGUILayout.Slider(_target.betas[i], -2, 2);
+                            _target.betas[i] = EditorGUILayout.Slider(_target.betas[i], -5, 5);
                             // no effect: GUILayout.FlexibleSpace();
                             EditorGUILayout.EndHorizontal();
                         }
@@ -364,8 +528,10 @@ public class SMPLX_Editor : Editor {
                         if (GUILayout.Button("Set"))
                         {
                             _target.SetBetaShapes();
+
                             if (_autoSnapToGroundPlane)
                                 _target.SnapToGroundPlane();
+
                         }
                         if (GUILayout.Button("Random"))
                         {
@@ -374,6 +540,7 @@ public class SMPLX_Editor : Editor {
                                 _target.betas[i] = Random.Range(-2.0f, 2.0f);
                             }
                             _target.SetBetaShapes();
+
                             if (_autoSnapToGroundPlane)
                                 _target.SnapToGroundPlane();
                         }
@@ -384,6 +551,7 @@ public class SMPLX_Editor : Editor {
                                 _target.betas[i] = 0.0f;
                             }
                             _target.SetBetaShapes();
+
                             if (_autoSnapToGroundPlane)
                                 _target.SnapToGroundPlane();
                         }
@@ -511,6 +679,9 @@ public class SMPLX_Editor : Editor {
                 }
             }
         }
+
+        // Apply changes to the serializedProperty - always do this at the end of OnInspectorGUI.
+        serializedObject.ApplyModifiedProperties();
     }
 
     public void OnSceneGUI()
