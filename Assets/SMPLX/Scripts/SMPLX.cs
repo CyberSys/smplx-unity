@@ -397,7 +397,7 @@ public class SMPLX : MonoBehaviour
                 // Note that this will drastically increase the Unity scene file size and make Unity Editor very slow on save when multiple bodies like this are used.
                 _sharedMeshDefault = _smr.sharedMesh;
                 _smr.sharedMesh = (Mesh)Instantiate( _smr.sharedMesh );
-                Debug.LogWarning("[SMPL-X] Cloning shared mesh to allow for joint recalculation on beta shape change [" + gameObject.name + "]. Note that this will increase the current scene file size significantly.");
+                Debug.LogWarning("[SMPL-X] Cloning shared mesh to allow for joint recalculation on beta shape change [" + gameObject.name + "]. Note that this will increase the current scene file size significantly if model contains pose correctives.");
             }
 
             // Save pose and repose to T-Pose
