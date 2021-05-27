@@ -27,7 +27,9 @@ public class SMPLX : MonoBehaviour
     public bool showJointPositions = false;
 
     private SkinnedMeshRenderer _smr = null;
-    private int _numShapes;
+    private Mesh _sharedMeshDefault = null;
+
+    private int _numBetaShapes;
     private int _numExpressions;
     private int _numPoseCorrectives;
 
@@ -83,11 +85,13 @@ public class SMPLX : MonoBehaviour
 
         _smr = GetComponentInChildren<SkinnedMeshRenderer>();
 
-        // Clone default shared mesh so that we can modify later the shared mesh bind pose without affecting other shared instances
-        _smr.sharedMesh = (Mesh) Instantiate( _smr.sharedMesh );
+        // Clone default shared mesh so that we can modify later the shared mesh bind pose without affecting other shared instances.
+        // Note that this will drastically increase the Unity scene file size and make Unity Editor very slow on save when multiple bodies like this are used.
+        //_smr.sharedMesh = (Mesh) Instantiate( _smr.sharedMesh );
+        _sharedMeshDefault = _smr.sharedMesh;
 
         // Get skinned mesh blend shape values
-        _numShapes = 0;
+        _numBetaShapes = 0;
         _numExpressions = 0;
         _numPoseCorrectives = 0;
 
@@ -96,17 +100,12 @@ public class SMPLX : MonoBehaviour
         {
             string name = _smr.sharedMesh.GetBlendShapeName(i);
             if (name.StartsWith("Shape"))
-                _numShapes++;
+                _numBetaShapes++;
             else if (name.StartsWith("Exp"))
                 _numExpressions++;
             else if (name.StartsWith("Pose"))
                 _numPoseCorrectives++;
         }
-
-        if (_numShapes < NUM_BETAS)
-            Debug.LogError("[SMPL-X] ERROR: Invalid amount of shape components: " + _numShapes + "<" + NUM_BETAS);
-        if (_numExpressions < NUM_EXPRESSIONS)
-            Debug.LogError("[SMPL-X] ERROR: Invalid amount of expression components: " + _numExpressions + "<" + NUM_EXPRESSIONS);
     }
 
     private bool InitJointRegressor()
@@ -165,6 +164,21 @@ public class SMPLX : MonoBehaviour
         return true;
     }
 
+    public bool HasBetaShapes()
+    {
+        return (_numBetaShapes > 0);
+    }
+
+    public bool HasExpressions()
+    {
+        return (_numExpressions > 0);
+    }
+
+    public bool HasPoseCorrectives()
+    {
+        return (_numPoseCorrectives > 0);
+    }
+
     public Vector3[] GetJointPositions()
     {
         return _jointPositions;
@@ -172,6 +186,12 @@ public class SMPLX : MonoBehaviour
 
     public void SetBetaShapes()
     {
+        if (! HasBetaShapes() )
+        {
+            Debug.LogError("[SMPL-X] ERROR: Cannot set beta shapes on model without beta shapes");
+            return;
+        }
+
         for (int i=0; i<NUM_BETAS; i++)
             _smr.SetBlendShapeWeight(i, betas[i] * 100); // blend shape weights are specified in percentage
 
@@ -180,6 +200,12 @@ public class SMPLX : MonoBehaviour
 
     public void SetExpressions()
     {
+        if (! HasExpressions() )
+        {
+            Debug.LogError("[SMPL-X] ERROR: Cannot set expressions on model without expressions");
+            return;
+        }
+
         for (int i=0; i<NUM_EXPRESSIONS; i++)
             _smr.SetBlendShapeWeight(i + NUM_BETAS, expressions[i] * 100); // blend shape weights are specified in percentage
     }
@@ -211,7 +237,7 @@ public class SMPLX : MonoBehaviour
 
     public void GetModelInfo(out int shapes, out int expressions, out int poseCorrectives)
     {
-        shapes = _numShapes;
+        shapes = _numBetaShapes;
         expressions = _numExpressions;
         poseCorrectives = _numPoseCorrectives;
     }
@@ -272,6 +298,9 @@ public class SMPLX : MonoBehaviour
                 SetLocalJointRotation(name, quat);
             }
         }
+
+        UpdateJointPositions();
+
     }
 
     public void ResetBodyPose()
@@ -281,6 +310,8 @@ public class SMPLX : MonoBehaviour
             Transform joint = _transformFromName[name];
             joint.localRotation = Quaternion.identity;
         }
+
+        UpdateJointPositions();
     }
 
     public void SetBodyPose(BodyPose pose)
@@ -298,6 +329,7 @@ public class SMPLX : MonoBehaviour
             SetLocalJointRotation("right_shoulder", Quaternion.Euler(0.0f, 0.0f, -35.0f));
         }
         UpdatePoseCorrectives();
+        UpdateJointPositions();
     }
 
     public void EnablePoseCorrectives(bool enabled)
@@ -322,6 +354,9 @@ public class SMPLX : MonoBehaviour
     public void UpdatePoseCorrectives()
     {
         if (!usePoseCorrectives)
+            return;
+
+        if (! HasPoseCorrectives())
             return;
 
         // Body joint #0 has no pose correctives
@@ -359,77 +394,88 @@ public class SMPLX : MonoBehaviour
 
     public bool UpdateJointPositions()
     {
-        // Save pose and repose to T-Pose
-        for (int i=0; i<NUM_JOINTS; i++)
+        if (HasBetaShapes())
         {
-            Transform joint = _transformFromName[_bodyJointNames[i]];
-            _jointRotations[i] = joint.localRotation;
-            joint.localRotation = Quaternion.identity;
-        }
+            // Save pose and repose to T-Pose
+            for (int i=0; i<NUM_JOINTS; i++)
+            {
+                Transform joint = _transformFromName[_bodyJointNames[i]];
+                _jointRotations[i] = joint.localRotation;
+                joint.localRotation = Quaternion.identity;
+            }
 
-        // Create beta value matrix
-        Matrix betaMatrix = new Matrix(NUM_BETAS, 1);
-        for (int row = 0; row < NUM_BETAS; row++)
-        {
-            betaMatrix[row, 0] = betas[row];
-        }
+            // Create beta value matrix
+            Matrix betaMatrix = new Matrix(NUM_BETAS, 1);
+            for (int row = 0; row < NUM_BETAS; row++)
+            {
+                betaMatrix[row, 0] = betas[row];
+            }
 
-        // Apply joint regressor to beta matrix to calculate new joint positions
-        string gender = "";
-        if (modelType == SMPLX.ModelType.Female)
-            gender = "female";
-        else if (modelType == SMPLX.ModelType.Neutral)
-            gender = "neutral";
-        else if (modelType == SMPLX.ModelType.Male)
-            gender = "male";
-        else
-        {
-            Debug.LogError("[SMPL-X] ERROR: Joint regressor needs model type information (Female/Neutral/Male)");
-            return false;
-        }
+            // Apply joint regressor to beta matrix to calculate new joint positions
+            string gender = "";
+            if (modelType == SMPLX.ModelType.Female)
+                gender = "female";
+            else if (modelType == SMPLX.ModelType.Neutral)
+                gender = "neutral";
+            else if (modelType == SMPLX.ModelType.Male)
+                gender = "male";
+            else
+            {
+                Debug.LogError("[SMPL-X] ERROR: Joint regressor needs model type information (Female/Neutral/Male)");
+                return false;
+            }
 
-        Matrix[] betasToJoints = SMPLX.JointMatrices["betasToJoints_" + gender];
-        Matrix[] templateJ = SMPLX.JointMatrices["templateJ_" + gender];;
+            Matrix[] betasToJoints = SMPLX.JointMatrices["betasToJoints_" + gender];
+            Matrix[] templateJ = SMPLX.JointMatrices["templateJ_" + gender];;
 
-        Matrix newJointsX = betasToJoints[0] * betaMatrix + templateJ[0];
-        Matrix newJointsY = betasToJoints[1] * betaMatrix + templateJ[1];
-        Matrix newJointsZ = betasToJoints[2] * betaMatrix + templateJ[2];
-
-        // Update joint position cache
-        for (int index = 0; index < NUM_JOINTS; index++)
-        {
-            Transform joint = _transformFromName[_bodyJointNames[index]];
-
-            // Convert regressor coordinate system (OpenGL) to Unity coordinate system by negating X value
-            Vector3 position = new Vector3(-(float)newJointsX[index, 0], (float)newJointsY[index, 0], (float)newJointsZ[index, 0]);
-
-            // Regressor joint positions from joint calculation are centered at origin in world space
-            // Transform to game object space for correct world space position
-            joint.position = gameObject.transform.TransformPoint(position);
-        }
-
-        // Set new bind pose
-        Matrix4x4[] bindPoses = _smr.sharedMesh.bindposes;
-        Transform[] bones = _smr.bones;
-		for (int i=0; i<bones.Length; i++)
-		{
-	        // The bind pose is bone's inverse transformation matrix.
-	        // Make this matrix relative to the avatar root so that we can move the root game object around freely.
-            bindPoses[i] = bones[i].worldToLocalMatrix * gameObject.transform.localToWorldMatrix;
-		}
-        _smr.sharedMesh.bindposes = bindPoses;
-
-        // Restore pose
-        for (int i=0; i<NUM_JOINTS; i++)
-        {
-            Transform joint = _transformFromName[_bodyJointNames[i]];
-            joint.localRotation = _jointRotations[i];
+            Matrix newJointsX = betasToJoints[0] * betaMatrix + templateJ[0];
+            Matrix newJointsY = betasToJoints[1] * betaMatrix + templateJ[1];
+            Matrix newJointsZ = betasToJoints[2] * betaMatrix + templateJ[2];
 
             // Update joint position cache
-            _jointPositions[i] = joint.position;
+            for (int index = 0; index < NUM_JOINTS; index++)
+            {
+                Transform joint = _transformFromName[_bodyJointNames[index]];
 
+                // Convert regressor coordinate system (OpenGL) to Unity coordinate system by negating X value
+                Vector3 position = new Vector3(-(float)newJointsX[index, 0], (float)newJointsY[index, 0], (float)newJointsZ[index, 0]);
+
+                // Regressor joint positions from joint calculation are centered at origin in world space
+                // Transform to game object space for correct world space position
+                joint.position = gameObject.transform.TransformPoint(position);
+            }
+
+            // Set new bind pose
+            Matrix4x4[] bindPoses = _smr.sharedMesh.bindposes;
+            Transform[] bones = _smr.bones;
+            for (int i=0; i<bones.Length; i++)
+            {
+                // The bind pose is bone's inverse transformation matrix.
+                // Make this matrix relative to the avatar root so that we can move the root game object around freely.
+                bindPoses[i] = bones[i].worldToLocalMatrix * gameObject.transform.localToWorldMatrix;
+            }
+            _smr.sharedMesh.bindposes = bindPoses;
+
+            // Restore pose
+            for (int i=0; i<NUM_JOINTS; i++)
+            {
+                Transform joint = _transformFromName[_bodyJointNames[i]];
+                joint.localRotation = _jointRotations[i];
+
+                // Update joint position cache
+                _jointPositions[i] = joint.position;
+
+            }
         }
-
+        else
+        {
+            for (int i=0; i<NUM_JOINTS; i++)
+            {
+                // Update joint position cache
+                Transform joint = _transformFromName[_bodyJointNames[i]];
+                _jointPositions[i] = joint.position;
+            }
+        }
 
         return true;
     }
@@ -453,7 +499,6 @@ public class SMPLX_Editor : Editor {
     private SerializedProperty _modelTypeProperty;
     private bool _showShape = true;
     private bool _showExpression = true;
-    private bool _showPose = true;
     private bool _autoSnapToGroundPlane = false;
     private string _modelInfoText;
 
@@ -483,181 +528,193 @@ public class SMPLX_Editor : Editor {
             // Info
             EditorGUILayout.HelpBox(_modelInfoText, MessageType.None);
 
-            EditorGUILayout.PropertyField(_modelTypeProperty);
-
-            using (new EditorGUILayout.VerticalScope("Box")) 
+            // Shape
+            if (_target.HasBetaShapes() || _target.HasPoseCorrectives() )
             {
-                // Shape
                 using (new EditorGUILayout.VerticalScope("Box")) 
                 {
-                    GUI.backgroundColor = Color.yellow;
-                    if (GUILayout.Button("Shape"))
-                        _showShape = ! _showShape;
-                    GUI.backgroundColor = defaultColor;
-                }
-                if (_showShape)
-                {
-                    float labelWidth = EditorGUIUtility.labelWidth;
-                    EditorGUIUtility.labelWidth = 200;
-                    bool usePoseCorrectivesNew = EditorGUILayout.Toggle("Use Pose Correctives", _target.usePoseCorrectives);
-                    _autoSnapToGroundPlane = EditorGUILayout.Toggle("Snap Feet To Local Ground Plane", _autoSnapToGroundPlane);
-                    EditorGUIUtility.labelWidth = labelWidth;
-
-                    if (usePoseCorrectivesNew != _target.usePoseCorrectives)
-                    {
-                        if (usePoseCorrectivesNew)
-                            _target.EnablePoseCorrectives(true);
-                        else
-                            _target.EnablePoseCorrectives(false);
-                    }
-
                     using (new EditorGUILayout.VerticalScope("Box")) 
                     {
-                        for (int i=0; i<SMPLX.NUM_BETAS; i++)
+                        GUI.backgroundColor = Color.yellow;
+                        if (GUILayout.Button("Shape"))
+                            _showShape = ! _showShape;
+                        GUI.backgroundColor = defaultColor;
+
+                        float labelWidth = EditorGUIUtility.labelWidth;
+                        EditorGUIUtility.labelWidth = 200;
+                        if (_target.HasPoseCorrectives())
+                        {
+                            bool usePoseCorrectivesNew = EditorGUILayout.Toggle("Use Pose Correctives", _target.usePoseCorrectives);
+                            if (usePoseCorrectivesNew != _target.usePoseCorrectives)
+                            {
+                                if (usePoseCorrectivesNew)
+                                    _target.EnablePoseCorrectives(true);
+                                else
+                                    _target.EnablePoseCorrectives(false);
+                            }
+                        }
+
+                        if (_target.HasBetaShapes())
+                        {
+                            EditorGUILayout.PropertyField(_modelTypeProperty);
+
+
+                            if (_showShape)
+                            {
+                                _autoSnapToGroundPlane = EditorGUILayout.Toggle("Snap Feet To Local Ground Plane", _autoSnapToGroundPlane);
+                            }
+                        }
+                        EditorGUIUtility.labelWidth = labelWidth;
+
+                    }
+                    if (_showShape && _target.HasBetaShapes())
+                    {
+                        using (new EditorGUILayout.VerticalScope("Box")) 
+                        {
+                            for (int i=0; i<SMPLX.NUM_BETAS; i++)
+                            {
+                                EditorGUILayout.BeginHorizontal();
+                                EditorGUILayout.LabelField("Beta " + i, GUILayout.Width(50));
+                                _target.betas[i] = EditorGUILayout.Slider(_target.betas[i], -5, 5);
+                                // no effect: GUILayout.FlexibleSpace();
+                                EditorGUILayout.EndHorizontal();
+                            }
+                        }
+                        using (new EditorGUILayout.VerticalScope("Box")) 
                         {
                             EditorGUILayout.BeginHorizontal();
-                            EditorGUILayout.LabelField("Beta " + i, GUILayout.Width(50));
-                            _target.betas[i] = EditorGUILayout.Slider(_target.betas[i], -5, 5);
-                            // no effect: GUILayout.FlexibleSpace();
+                            if (GUILayout.Button("Set"))
+                            {
+                                _target.SetBetaShapes();
+
+                                if (_autoSnapToGroundPlane)
+                                    _target.SnapToGroundPlane();
+
+                            }
+                            if (GUILayout.Button("Random"))
+                            {
+                                for (int i=0; i<SMPLX.NUM_BETAS; i++)
+                                {
+                                    _target.betas[i] = Random.Range(-2.0f, 2.0f);
+                                }
+                                _target.SetBetaShapes();
+
+                                if (_autoSnapToGroundPlane)
+                                    _target.SnapToGroundPlane();
+                            }
+                            if (GUILayout.Button("Reset"))
+                            {
+                                for (int i=0; i<SMPLX.NUM_BETAS; i++)
+                                {
+                                    _target.betas[i] = 0.0f;
+                                }
+                                _target.SetBetaShapes();
+
+                                if (_autoSnapToGroundPlane)
+                                    _target.SnapToGroundPlane();
+                            }
                             EditorGUILayout.EndHorizontal();
                         }
-                    }
-                    using (new EditorGUILayout.VerticalScope("Box")) 
-                    {
-                        EditorGUILayout.BeginHorizontal();
-                        if (GUILayout.Button("Set"))
-                        {
-                            _target.SetBetaShapes();
-
-                            if (_autoSnapToGroundPlane)
-                                _target.SnapToGroundPlane();
-
-                        }
-                        if (GUILayout.Button("Random"))
-                        {
-                            for (int i=0; i<SMPLX.NUM_BETAS; i++)
-                            {
-                                _target.betas[i] = Random.Range(-2.0f, 2.0f);
-                            }
-                            _target.SetBetaShapes();
-
-                            if (_autoSnapToGroundPlane)
-                                _target.SnapToGroundPlane();
-                        }
-                        if (GUILayout.Button("Reset"))
-                        {
-                            for (int i=0; i<SMPLX.NUM_BETAS; i++)
-                            {
-                                _target.betas[i] = 0.0f;
-                            }
-                            _target.SetBetaShapes();
-
-                            if (_autoSnapToGroundPlane)
-                                _target.SnapToGroundPlane();
-                        }
-                        EditorGUILayout.EndHorizontal();
                     }
                 }
             }
 
             // Expression
-            using (new EditorGUILayout.VerticalScope("Box")) 
+            if (_target.HasExpressions())
             {
                 using (new EditorGUILayout.VerticalScope("Box")) 
                 {
-                    GUI.backgroundColor = Color.yellow;
-                    if (GUILayout.Button("Expression"))
-                        _showExpression = ! _showExpression;
-                    GUI.backgroundColor = defaultColor;
-                }
-
-                if (_showExpression)
-                {
                     using (new EditorGUILayout.VerticalScope("Box")) 
                     {
-                        for (int i=0; i<SMPLX.NUM_BETAS; i++)
+                        GUI.backgroundColor = Color.yellow;
+                        if (GUILayout.Button("Expression"))
+                            _showExpression = ! _showExpression;
+                        GUI.backgroundColor = defaultColor;
+                    }
+
+                    if (_showExpression)
+                    {
+                        using (new EditorGUILayout.VerticalScope("Box")) 
+                        {
+                            for (int i=0; i<SMPLX.NUM_BETAS; i++)
+                            {
+                                EditorGUILayout.BeginHorizontal();
+                                EditorGUILayout.LabelField("Exp " + i, GUILayout.Width(50));
+                                _target.expressions[i] = EditorGUILayout.Slider(_target.expressions[i], -2, 2);
+                                EditorGUILayout.EndHorizontal();
+                            }
+                        }
+                        using (new EditorGUILayout.VerticalScope("Box")) 
                         {
                             EditorGUILayout.BeginHorizontal();
-                            EditorGUILayout.LabelField("Exp " + i, GUILayout.Width(50));
-                            _target.expressions[i] = EditorGUILayout.Slider(_target.expressions[i], -2, 2);
+                            if (GUILayout.Button("Set"))
+                            {
+                                _target.SetExpressions();
+                            }
+                            if (GUILayout.Button("Random"))
+                            {
+                                for (int i=0; i<SMPLX.NUM_EXPRESSIONS; i++)
+                                {
+                                    _target.expressions[i] = Random.Range(-2.0f, 2.0f);
+                                }
+                                _target.SetExpressions();
+                            }
+                            if (GUILayout.Button("Reset"))
+                            {
+                                for (int i=0; i<SMPLX.NUM_EXPRESSIONS; i++)
+                                {
+                                    _target.expressions[i] = 0.0f;
+                                }
+                                _target.SetExpressions();
+                            }
                             EditorGUILayout.EndHorizontal();
                         }
-                    }
-                    using (new EditorGUILayout.VerticalScope("Box")) 
-                    {
-                        EditorGUILayout.BeginHorizontal();
-                        if (GUILayout.Button("Set"))
-                        {
-                            _target.SetExpressions();
-                        }
-                        if (GUILayout.Button("Random"))
-                        {
-                            for (int i=0; i<SMPLX.NUM_EXPRESSIONS; i++)
-                            {
-                                _target.expressions[i] = Random.Range(-2.0f, 2.0f);
-                            }
-                            _target.SetExpressions();
-                        }
-                        if (GUILayout.Button("Reset"))
-                        {
-                            for (int i=0; i<SMPLX.NUM_EXPRESSIONS; i++)
-                            {
-                                _target.expressions[i] = 0.0f;
-                            }
-                            _target.SetExpressions();
-                        }
-                        EditorGUILayout.EndHorizontal();
                     }
                 }
             }
 
-
+            // Pose
             using (new EditorGUILayout.VerticalScope("Box")) 
             {
-                // Pose
                 using (new EditorGUILayout.VerticalScope("Box")) 
                 {
                     GUI.backgroundColor = Color.yellow;
-                    if (GUILayout.Button("Pose"))
-                        _showPose = ! _showPose;
+                    GUILayout.Button("Pose");
                     GUI.backgroundColor = defaultColor;
 
                 }
 
-                if (_showPose)
+                using (new EditorGUILayout.VerticalScope("Box")) 
                 {
-                    using (new EditorGUILayout.VerticalScope("Box")) 
+                    EditorGUILayout.BeginHorizontal();
+                    EditorGUILayout.LabelField("Body Pose", GUILayout.Width(100));
+                    if (GUILayout.Button("T-Pose"))
                     {
-                        EditorGUILayout.BeginHorizontal();
-                        EditorGUILayout.LabelField("Body Pose", GUILayout.Width(100));
-                        if (GUILayout.Button("T-Pose"))
-                        {
-                            _target.SetBodyPose(SMPLX.BodyPose.T);
-                        }
-                        if (GUILayout.Button("A-Pose"))
-                        {
-                            _target.SetBodyPose(SMPLX.BodyPose.A);
-                        }
-                        EditorGUILayout.EndHorizontal();
-
-                        EditorGUILayout.BeginHorizontal();
-                        EditorGUILayout.LabelField("Hand Pose", GUILayout.Width(100));
-                        if (GUILayout.Button("    Flat    "))
-                        {
-                            _target.SetHandPose(SMPLX.HandPose.Flat);
-                        }
-                        if (GUILayout.Button("Relaxed"))
-                        {
-                            _target.SetHandPose(SMPLX.HandPose.Relaxed);
-                        }
-                        EditorGUILayout.EndHorizontal();
+                        _target.SetBodyPose(SMPLX.BodyPose.T);
                     }
+                    if (GUILayout.Button("A-Pose"))
+                    {
+                        _target.SetBodyPose(SMPLX.BodyPose.A);
+                    }
+                    EditorGUILayout.EndHorizontal();
+
+                    EditorGUILayout.BeginHorizontal();
+                    EditorGUILayout.LabelField("Hand Pose", GUILayout.Width(100));
+                    if (GUILayout.Button("    Flat    "))
+                    {
+                        _target.SetHandPose(SMPLX.HandPose.Flat);
+                    }
+                    if (GUILayout.Button("Relaxed"))
+                    {
+                        _target.SetHandPose(SMPLX.HandPose.Relaxed);
+                    }
+                    EditorGUILayout.EndHorizontal();
                 }
             }          
 
+            // Drawing
             using (new EditorGUILayout.VerticalScope("Box"))
             {
-                // Drawing
                 using (new EditorGUILayout.VerticalScope("Box")) 
                 {
                     GUI.backgroundColor = Color.yellow;
