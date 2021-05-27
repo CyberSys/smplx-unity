@@ -1628,17 +1628,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c60d9f735c9b97c4faa1c3d39e6a533f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  modelType: 1
   betas:
-  - 1.4573917
-  - -1.7420478
-  - -1.3515382
-  - 0.2824638
-  - -1.4750795
-  - 0.10040259
-  - 1.6703243
-  - 0.35645413
-  - 1.3885379
-  - -1.7576003
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
   expressions:
   - 0
   - 0
@@ -1651,6 +1652,7 @@ MonoBehaviour:
   - 0
   - 0
   usePoseCorrectives: 1
+  showJointPositions: 0
 --- !u!4 &974043496 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: abc4a5123fc9f774a9666ecc3409f029, type: 3}
@@ -2985,6 +2987,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c60d9f735c9b97c4faa1c3d39e6a533f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  modelType: 1
   betas:
   - 0
   - 0
@@ -3008,6 +3011,7 @@ MonoBehaviour:
   - 0
   - 0
   usePoseCorrectives: 1
+  showJointPositions: 0
 --- !u!1 &2108360041
 GameObject:
   m_ObjectHideFlags: 0

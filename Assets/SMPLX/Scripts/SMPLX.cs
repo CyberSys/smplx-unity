@@ -85,11 +85,6 @@ public class SMPLX : MonoBehaviour
 
         _smr = GetComponentInChildren<SkinnedMeshRenderer>();
 
-        // Clone default shared mesh so that we can modify later the shared mesh bind pose without affecting other shared instances.
-        // Note that this will drastically increase the Unity scene file size and make Unity Editor very slow on save when multiple bodies like this are used.
-        //_smr.sharedMesh = (Mesh) Instantiate( _smr.sharedMesh );
-        _sharedMeshDefault = _smr.sharedMesh;
-
         // Get skinned mesh blend shape values
         _numBetaShapes = 0;
         _numExpressions = 0;
@@ -299,7 +294,7 @@ public class SMPLX : MonoBehaviour
             }
         }
 
-        UpdateJointPositions();
+        UpdateJointPositions(false);
 
     }
 
@@ -311,7 +306,7 @@ public class SMPLX : MonoBehaviour
             joint.localRotation = Quaternion.identity;
         }
 
-        UpdateJointPositions();
+        UpdateJointPositions(false);
     }
 
     public void SetBodyPose(BodyPose pose)
@@ -329,7 +324,7 @@ public class SMPLX : MonoBehaviour
             SetLocalJointRotation("right_shoulder", Quaternion.Euler(0.0f, 0.0f, -35.0f));
         }
         UpdatePoseCorrectives();
-        UpdateJointPositions();
+        UpdateJointPositions(false);
     }
 
     public void EnablePoseCorrectives(bool enabled)
@@ -392,10 +387,19 @@ public class SMPLX : MonoBehaviour
         }
     }
 
-    public bool UpdateJointPositions()
+    public bool UpdateJointPositions(bool recalculateJoints = true)
     {
-        if (HasBetaShapes())
+        if (HasBetaShapes() && recalculateJoints)
         {
+            if (_sharedMeshDefault == null)
+            {
+                // Clone default shared mesh so that we can modify later the shared mesh bind pose without affecting other shared instances.
+                // Note that this will drastically increase the Unity scene file size and make Unity Editor very slow on save when multiple bodies like this are used.
+                _sharedMeshDefault = _smr.sharedMesh;
+                _smr.sharedMesh = (Mesh)Instantiate( _smr.sharedMesh );
+                Debug.LogWarning("[SMPL-X] Cloning shared mesh to allow for joint recalculation on beta shape change [" + gameObject.name + "]. Note that this will increase the current scene file size significantly.");
+            }
+
             // Save pose and repose to T-Pose
             for (int i=0; i<NUM_JOINTS; i++)
             {
@@ -499,7 +503,7 @@ public class SMPLX_Editor : Editor {
     private SerializedProperty _modelTypeProperty;
     private bool _showShape = true;
     private bool _showExpression = true;
-    private bool _autoSnapToGroundPlane = false;
+    private bool _autoSnapToGroundPlane = true;
     private string _modelInfoText;
 
     void Awake() 
@@ -540,10 +544,10 @@ public class SMPLX_Editor : Editor {
                             _showShape = ! _showShape;
                         GUI.backgroundColor = defaultColor;
 
-                        float labelWidth = EditorGUIUtility.labelWidth;
-                        EditorGUIUtility.labelWidth = 200;
                         if (_target.HasPoseCorrectives())
                         {
+                            float labelWidth = EditorGUIUtility.labelWidth;
+                            EditorGUIUtility.labelWidth = 200;
                             bool usePoseCorrectivesNew = EditorGUILayout.Toggle("Use Pose Correctives", _target.usePoseCorrectives);
                             if (usePoseCorrectivesNew != _target.usePoseCorrectives)
                             {
@@ -552,19 +556,13 @@ public class SMPLX_Editor : Editor {
                                 else
                                     _target.EnablePoseCorrectives(false);
                             }
+                            EditorGUIUtility.labelWidth = labelWidth;
                         }
 
                         if (_target.HasBetaShapes())
                         {
                             EditorGUILayout.PropertyField(_modelTypeProperty);
-
-
-                            if (_showShape)
-                            {
-                                _autoSnapToGroundPlane = EditorGUILayout.Toggle("Snap Feet To Local Ground Plane", _autoSnapToGroundPlane);
-                            }
                         }
-                        EditorGUIUtility.labelWidth = labelWidth;
 
                     }
                     if (_showShape && _target.HasBetaShapes())
@@ -579,6 +577,12 @@ public class SMPLX_Editor : Editor {
                                 // no effect: GUILayout.FlexibleSpace();
                                 EditorGUILayout.EndHorizontal();
                             }
+
+                            float labelWidth = EditorGUIUtility.labelWidth;
+                            EditorGUIUtility.labelWidth = 200;
+                            _autoSnapToGroundPlane = EditorGUILayout.Toggle("Snap Feet To Local Ground Plane", _autoSnapToGroundPlane);
+                            EditorGUIUtility.labelWidth = labelWidth;
+
                         }
                         using (new EditorGUILayout.VerticalScope("Box")) 
                         {
