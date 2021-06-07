@@ -1,6 +1,8 @@
 .DS_Store
 Build/
 Library/
+Logs/
+Packages/
 Temp/
 *.csproj
 *.pidb
@@ -13,6 +15,3 @@ Temp/
 *.app/
 *.zip
 .vscode/
-Logs/
-Packages/
-Build/
