@@ -28,6 +28,7 @@ public class SMPLX : MonoBehaviour
 
     private SkinnedMeshRenderer _smr = null;
     private Mesh _sharedMeshDefault = null;
+    private bool _defaultShape = true;
 
     private int _numBetaShapes;
     private int _numExpressions;
@@ -187,8 +188,14 @@ public class SMPLX : MonoBehaviour
             return;
         }
 
+        _defaultShape = true;
         for (int i=0; i<NUM_BETAS; i++)
+        {
             _smr.SetBlendShapeWeight(i, betas[i] * 100); // blend shape weights are specified in percentage
+
+            if (betas[i] != 0.0f)
+                _defaultShape = false;
+        }
 
         UpdateJointPositions();
     }
@@ -227,6 +234,9 @@ public class SMPLX : MonoBehaviour
 
         localPosition.y = -yMin;
         gameObject.transform.localPosition = localPosition;
+
+        // Update joint world positions
+        UpdateJointPositions(false);
 
     }
 
@@ -393,6 +403,10 @@ public class SMPLX : MonoBehaviour
         {
             if (_sharedMeshDefault == null)
             {
+                // Do not clone mesh if we haven't modified the shape parameters yet
+                if (_defaultShape)
+                    return false;
+
                 // Clone default shared mesh so that we can modify later the shared mesh bind pose without affecting other shared instances.
                 // Note that this will drastically increase the Unity scene file size and make Unity Editor very slow on save when multiple bodies like this are used.
                 _sharedMeshDefault = _smr.sharedMesh;
@@ -733,6 +747,9 @@ public class SMPLX_Editor : Editor {
                     bool showJointPositions = EditorGUILayout.Toggle("Show Joint Positions", _target.showJointPositions);
                     if (showJointPositions != _target.showJointPositions)
                     {
+                        if (showJointPositions)
+                            _target.UpdateJointPositions(false);
+
                         _target.showJointPositions = showJointPositions;
                         SceneView.RepaintAll();
                     }
