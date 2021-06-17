@@ -24,9 +24,11 @@ This package allows you to add [SMPL-X](https://smpl-x.is.tue.mpg.de) skinned me
 + Custom inspector GUI
 
 ## Usage
-+ We recommend to use the Prefabs to add the SMPL-X model of choice to your scene
++ We recommend to use the Prefabs from SMPLX/Prefabs/ to add the SMPL-X model of choice to your current scene
     + These Prefabs have the SMPLX Component attached with proper gender setup
     + Skinned Mesh Renderer is setup to use 4 bones skinning quality
+    + Models are positioned so that feet are on the ground (y=0)
+    + Models are looking along the negative z axis to face the default Unity camera
     + Available versions:
         + smplx-*: Shape (10), expression (10), pose correctives (486)
             + This is the full SMPL-X model and provides highest visual quality
@@ -48,7 +50,7 @@ This package allows you to add [SMPL-X](https://smpl-x.is.tue.mpg.de) skinned me
     + Code-only repository without SMPL-X model files
 
 ## Known issues
-+ When modifying the shape parameters of an instanced SMPL-X model for the first time the skinned mesh asset will be copied so that new joint locations can be applied without affecting other body instances. When doing this for mulitple SMPL-X models in the same scene, it will significantly increase the Unity scene file and introduce a long waiting time when saving the scene.
++ When modifying the shape parameters of an instanced SMPL-X model for the first time, the skinned mesh asset will be copied so that new joint locations can be applied without affecting other body instances. When doing this for mulitple SMPL-X models in the same scene, it will significantly increase the Unity scene file and introduce a long waiting time when saving the scene.
 
 ## Acknowledgements
 + We thank [Meshcapade](https://meshcapade.com/) for providing the SMPL-X female/male sample textures (`smplx_texture_f_alb.png`, `smplx_texture_m_alb.png`) under [Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/) license.
