@@ -24,7 +24,8 @@ This package allows you to add [SMPL-X](https://smpl-x.is.tue.mpg.de) skinned me
 + Custom inspector GUI
 
 ## Usage
-+ We recommend to use the Prefabs from SMPLX/Prefabs/ to add the SMPL-X model of choice to your current scene
++ Open Scenes/SampleScene to see an example of SMPL-X models in a Unity scene
++ We recommend to use the Prefabs from SMPLX/Prefabs/ to add the SMPL-X model of choice to your custom scene
     + These Prefabs have the SMPLX Component attached with proper gender setup
     + Skinned Mesh Renderer is setup to use 4 bones skinning quality
     + Models are positioned so that feet are on the ground (y=0)
