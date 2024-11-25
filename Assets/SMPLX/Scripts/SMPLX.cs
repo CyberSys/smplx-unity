@@ -515,10 +515,9 @@ public class SMPLX : MonoBehaviour
         return true;
     }
 
-    // Update is called once per frame
-    void Update()
+    void LateUpdate()
     {
-        if (!usePoseCorrectives)
+        if (usePoseCorrectives)
             UpdatePoseCorrectives();
     }
 }
@@ -586,6 +585,11 @@ public class SMPLX_Editor : Editor {
                                     _target.EnablePoseCorrectives(true);
                                 else
                                     _target.EnablePoseCorrectives(false);
+
+                                // Save changes to modified script variables so that they persist when starting Play mode or reloading scene
+                                SerializedProperty usePoseCorrectivesProperty = serializedObject.FindProperty("usePoseCorrectives");
+                                usePoseCorrectivesProperty.boolValue = usePoseCorrectivesNew;
+                                serializedObject.ApplyModifiedProperties();
                             }
                             EditorGUIUtility.labelWidth = labelWidth;
                         }
@@ -768,6 +772,12 @@ public class SMPLX_Editor : Editor {
                             _target.UpdateJointPositions(false);
 
                         _target.showJointPositions = showJointPositions;
+
+                        // Save changes to modified script variables so that they persist when starting Play mode or reloading scene
+                        SerializedProperty showJointPositionsProperty = serializedObject.FindProperty("showJointPositions");
+                        showJointPositionsProperty.boolValue = showJointPositions;
+                        serializedObject.ApplyModifiedProperties();
+
                         SceneView.RepaintAll();
                     }
                     EditorGUIUtility.labelWidth = labelWidth;

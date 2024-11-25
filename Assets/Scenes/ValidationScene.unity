@@ -535,7 +535,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2770340282413024570, guid: 2c2da822a5979104a838236436facab4, type: 3}
       propertyPath: usePoseCorrectives
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2836990664266211984, guid: 2c2da822a5979104a838236436facab4, type: 3}
       propertyPath: m_LocalRotation.w
