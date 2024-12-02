@@ -398,7 +398,7 @@ public class SMPLX : MonoBehaviour
             m[2,2] = m[2,2] - 1.0f;
             
             // Get corrective pose start index
-            int poseStartIndex = NUM_BETAS + NUM_EXPRESSIONS + (i-1)*9;
+            int poseStartIndex = _numBetaShapes + _numExpressions + (i-1)*9;
 
             _smr.SetBlendShapeWeight(poseStartIndex + 0, 100.0f * m[0,0]);
             _smr.SetBlendShapeWeight(poseStartIndex + 1, 100.0f * m[0,1]);

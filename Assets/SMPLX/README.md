@@ -59,6 +59,8 @@ This package allows you to add [SMPL-X](https://smpl-x.is.tue.mpg.de) skinned me
   + Fix pose correctives update in Play mode
   + Use LateUpdate() for Play mode pose correctives update
   + Make boolean state variables for pose correctives usage and joint positions visualization persist when entering Play mode or reloading scene
++ 20241202:
+  + Fix pose corrective calculation for imported SMPL-X FBX meshes which only have pose correctives (baked shape/expression)
 
 ## Acknowledgements
 + We thank [Meshcapade](https://meshcapade.com/) for providing the SMPL-X female/male sample textures (`smplx_texture_f_alb.png`, `smplx_texture_m_alb.png`) under [Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/) license.
