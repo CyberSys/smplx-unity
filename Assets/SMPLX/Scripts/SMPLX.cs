@@ -41,6 +41,20 @@ public class SMPLX : MonoBehaviour
     public float[] expressions = new float[NUM_EXPRESSIONS];
 
     public bool usePoseCorrectives = true;
+    public int poseCorrectivesQuality = 0;
+    private string[][] _poseCorrectiveSubsets = new string[][]
+    {
+        // High: All joints except pelvis, 54 joints
+        new string[] { "left_hip","right_hip","spine1","left_knee","right_knee","spine2","left_ankle","right_ankle","spine3","left_foot","right_foot","neck","left_collar","right_collar","head","left_shoulder","right_shoulder","left_elbow","right_elbow","left_wrist","right_wrist","jaw","left_eye_smplhf","right_eye_smplhf","left_index1","left_index2","left_index3","left_middle1","left_middle2","left_middle3","left_pinky1","left_pinky2","left_pinky3","left_ring1","left_ring2","left_ring3","left_thumb1","left_thumb2","left_thumb3","right_index1","right_index2","right_index3","right_middle1","right_middle2","right_middle3","right_pinky1","right_pinky2","right_pinky3","right_ring1","right_ring2","right_ring3","right_thumb1","right_thumb2","right_thumb3" },
+
+        // Medium: All joints except pelvis and hands, 24 joints
+        new string[] { "left_hip","right_hip","spine1","left_knee","right_knee","spine2","left_ankle","right_ankle","spine3","left_foot","right_foot","neck","left_collar","right_collar","head","left_shoulder","right_shoulder","left_elbow","right_elbow","left_wrist","right_wrist","jaw","left_eye_smplhf","right_eye_smplhf" },
+
+        // Low: Only wrists/elbows/knees, 6 joints
+        new string[] { "left_knee","right_knee","left_elbow","right_elbow","left_wrist","right_wrist" }
+    };
+    private List<int> _activePoseCorrectiveJoints;
+
     public bool showJointPositions = false;
 
     private SkinnedMeshRenderer _smr = null;
@@ -118,6 +132,12 @@ public class SMPLX : MonoBehaviour
                 _numExpressions++;
             else if (name.StartsWith("Pose"))
                 _numPoseCorrectives++;
+        }
+
+        if ( HasPoseCorrectives() )
+        {
+            Debug.Log("[SMPL-X] Initializing pose correctives quality level: " + poseCorrectivesQuality);
+            SetPoseCorrectivesQuality(poseCorrectivesQuality);
         }
     }
 
@@ -373,6 +393,38 @@ public class SMPLX : MonoBehaviour
         }
     }
 
+    // Updates list of active pose corrective joints
+    public void SetPoseCorrectivesQuality(int quality)
+    {
+        poseCorrectivesQuality = quality;
+
+        if (! HasPoseCorrectives() )
+            return;
+
+        // Reset all pose correctives
+        int blendShapeCount = _smr.sharedMesh.blendShapeCount;
+        for (int i=0; i<blendShapeCount; i++)
+        {
+            string name = _smr.sharedMesh.GetBlendShapeName(i);
+            if (name.StartsWith("Pose"))
+                _smr.SetBlendShapeWeight(i, 0.0f);
+        }
+
+        _activePoseCorrectiveJoints = new List<int>();
+        string[] targetJointNames = _poseCorrectiveSubsets[poseCorrectivesQuality];
+        foreach(string targetJointName in targetJointNames)
+        {
+            int jointIndex = System.Array.IndexOf(_bodyJointNames, targetJointName);
+            if (jointIndex < 0)
+            {
+                Debug.LogError("Invalid joint name: " + targetJointName);
+                return;
+            }
+            _activePoseCorrectiveJoints.Add(jointIndex);
+        }
+        UpdatePoseCorrectives();
+    }
+
     public void UpdatePoseCorrectives()
     {
         if (!usePoseCorrectives)
@@ -381,8 +433,7 @@ public class SMPLX : MonoBehaviour
         if (! HasPoseCorrectives())
             return;
 
-        // Body joint #0 has no pose correctives
-        for (int i=1; i<_bodyJointNames.Length; i++)
+        foreach(int i in _activePoseCorrectiveJoints)
         {
             string name = _bodyJointNames[i];
             Quaternion quat = _transformFromName[name].localRotation;
@@ -535,6 +586,8 @@ public class SMPLX_Editor : Editor {
     private bool _showExpression = true;
     private bool _autoSnapToGroundPlane = true;
     private string _modelInfoText;
+    private string[] _poseCorrectiveOptions = new string[] { "High - All (54)", "Medium - No Hands (24)", "Low - Wrists+Elbows+Knees (6)" };
+
 
     void Awake() 
     {
@@ -592,6 +645,17 @@ public class SMPLX_Editor : Editor {
                                 serializedObject.ApplyModifiedProperties();
                             }
                             EditorGUIUtility.labelWidth = labelWidth;
+
+                            int poseCorrectivesQualityNew = EditorGUILayout.Popup("Pose Corrective Quality", _target.poseCorrectivesQuality, _poseCorrectiveOptions);
+                            if (poseCorrectivesQualityNew != _target.poseCorrectivesQuality)
+                            {
+                                _target.SetPoseCorrectivesQuality(poseCorrectivesQualityNew);
+                                // Save changes to modified script variables so that they persist when starting Play mode or reloading scene
+                                SerializedProperty poseCorrectivesQualityProperty = serializedObject.FindProperty("poseCorrectivesQuality");
+                                poseCorrectivesQualityProperty.intValue = poseCorrectivesQualityNew;
+                                serializedObject.ApplyModifiedProperties();
+                            }
+
                         }
 
                         if (_target.HasBetaShapes())

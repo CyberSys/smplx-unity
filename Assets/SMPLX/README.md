@@ -12,7 +12,10 @@ This package allows you to add [SMPL-X](https://smpl-x.is.tue.mpg.de) skinned me
         + Full: Shape (10) + expression (10) + pose correctives (486)
         + Medium: Shape (10) + Expression (10), no pose correctives
         + Basic: no shape, no expression, no pose correctives
-+ Enable/disable auto corrective poseshapes
++ Pose correctives
+    + Enable/disable
+    + Auto-calculation of blend shape weights at runtime
+    + Selectable joint subsets to allow for lower quality but higher performance on mobile devices
 + Set sample albedo texture
 + Position feet on ground plane (y=0)
 + Randomize/reset shape
@@ -61,6 +64,8 @@ This package allows you to add [SMPL-X](https://smpl-x.is.tue.mpg.de) skinned me
   + Make boolean state variables for pose correctives usage and joint positions visualization persist when entering Play mode or reloading scene
 + 20241202:
   + Fix pose corrective calculation for imported SMPL-X FBX meshes which only have pose correctives (baked shape/expression)
++ 20241205:
+  + Add option to change pose correctives joint subsets (54, 24, 6) for better performance on mobile devices
 
 ## Acknowledgements
 + We thank [Meshcapade](https://meshcapade.com/) for providing the SMPL-X female/male sample textures (`smplx_texture_f_alb.png`, `smplx_texture_m_alb.png`) under [Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/) license.
